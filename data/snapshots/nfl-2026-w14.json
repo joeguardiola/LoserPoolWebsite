@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-11-24T22:58:17+00:00",
+    "generated_at": "2026-12-02T11:42:23+00:00",
     "season": {
         "type": 2,
         "year": 2026
@@ -82,6 +82,36 @@
                         {
                             "team": {
                                 "displayName": "Minnesota Vikings"
+                            },
+                            "winner": null,
+                            "score": "0"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "401873119",
+            "date": "2026-12-13T18:00Z",
+            "competitions": [
+                {
+                    "status": {
+                        "type": {
+                            "name": "STATUS_SCHEDULED",
+                            "completed": false
+                        }
+                    },
+                    "competitors": [
+                        {
+                            "team": {
+                                "displayName": "Cincinnati Bengals"
+                            },
+                            "winner": null,
+                            "score": "0"
+                        },
+                        {
+                            "team": {
+                                "displayName": "Kansas City Chiefs"
                             },
                             "winner": null,
                             "score": "0"
@@ -352,36 +382,6 @@
                         {
                             "team": {
                                 "displayName": "Los Angeles Chargers"
-                            },
-                            "winner": null,
-                            "score": "0"
-                        }
-                    ]
-                }
-            ]
-        },
-        {
-            "id": "401873119",
-            "date": "2026-12-13T21:25Z",
-            "competitions": [
-                {
-                    "status": {
-                        "type": {
-                            "name": "STATUS_SCHEDULED",
-                            "completed": false
-                        }
-                    },
-                    "competitors": [
-                        {
-                            "team": {
-                                "displayName": "Cincinnati Bengals"
-                            },
-                            "winner": null,
-                            "score": "0"
-                        },
-                        {
-                            "team": {
-                                "displayName": "Kansas City Chiefs"
                             },
                             "winner": null,
                             "score": "0"
