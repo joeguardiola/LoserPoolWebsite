@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-12-08T23:59:08+00:00",
+    "generated_at": "2026-12-16T06:26:02+00:00",
     "season": {
         "type": 2,
         "year": 2026
@@ -129,38 +129,8 @@
             ]
         },
         {
-            "id": "401873146",
-            "date": "2026-12-27T05:00Z",
-            "competitions": [
-                {
-                    "status": {
-                        "type": {
-                            "name": "STATUS_SCHEDULED",
-                            "completed": false
-                        }
-                    },
-                    "competitors": [
-                        {
-                            "team": {
-                                "displayName": "Atlanta Falcons"
-                            },
-                            "winner": null,
-                            "score": "0"
-                        },
-                        {
-                            "team": {
-                                "displayName": "Tampa Bay Buccaneers"
-                            },
-                            "winner": null,
-                            "score": "0"
-                        }
-                    ]
-                }
-            ]
-        },
-        {
             "id": "401873145",
-            "date": "2026-12-27T05:00Z",
+            "date": "2026-12-26T21:30Z",
             "competitions": [
                 {
                     "status": {
@@ -190,7 +160,7 @@
         },
         {
             "id": "401873147",
-            "date": "2026-12-27T05:00Z",
+            "date": "2026-12-27T01:00Z",
             "competitions": [
                 {
                     "status": {
@@ -219,8 +189,8 @@
             ]
         },
         {
-            "id": "401873144",
-            "date": "2026-12-27T05:00Z",
+            "id": "401873146",
+            "date": "2026-12-27T18:00Z",
             "competitions": [
                 {
                     "status": {
@@ -232,14 +202,14 @@
                     "competitors": [
                         {
                             "team": {
-                                "displayName": "Pittsburgh Steelers"
+                                "displayName": "Atlanta Falcons"
                             },
                             "winner": null,
                             "score": "0"
                         },
                         {
                             "team": {
-                                "displayName": "Carolina Panthers"
+                                "displayName": "Tampa Bay Buccaneers"
                             },
                             "winner": null,
                             "score": "0"
@@ -330,6 +300,36 @@
                         {
                             "team": {
                                 "displayName": "New England Patriots"
+                            },
+                            "winner": null,
+                            "score": "0"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "401873144",
+            "date": "2026-12-27T18:00Z",
+            "competitions": [
+                {
+                    "status": {
+                        "type": {
+                            "name": "STATUS_SCHEDULED",
+                            "completed": false
+                        }
+                    },
+                    "competitors": [
+                        {
+                            "team": {
+                                "displayName": "Pittsburgh Steelers"
+                            },
+                            "winner": null,
+                            "score": "0"
+                        },
+                        {
+                            "team": {
+                                "displayName": "Carolina Panthers"
                             },
                             "winner": null,
                             "score": "0"
