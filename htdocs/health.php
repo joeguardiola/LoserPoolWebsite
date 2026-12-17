@@ -86,7 +86,14 @@ if ($current === null && $source === 'live') {
 if (!is_writable($cacheTarget)) {
     $problems[] = 'Cache directory is not writable. Every page load will re-fetch from ESPN.';
 }
-if ($snapshotAgeDays !== null && $snapshotAgeDays > 21) {
+/*
+ * Only while games are still to come. In season the weekly refresh always has
+ * something to commit, because snapshots record scores; once week 18 is final
+ * nothing changes, the refresh rightly commits nothing, and the snapshots age
+ * past any threshold. Without this the check failed daily from January until
+ * the next season's rollover -- crying wolf for eight months.
+ */
+if ($snapshotAgeDays !== null && $snapshotAgeDays > 21 && !lp_regular_season_over()) {
     $problems[] = "Schedule snapshots are {$snapshotAgeDays} days old. Re-run bin/refresh-snapshots.php.";
 }
 if ($schedule->isEmpty()) {
