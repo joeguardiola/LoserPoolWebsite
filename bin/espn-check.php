@@ -52,6 +52,9 @@ $status = $client->lastHttpStatus();
 
 echo str_repeat('-', 46), "\n";
 printf("HTTP status      %s\n", $status === null ? 'no request made' : $status);
+foreach ($client->hostResults() as $host => $result) {
+    printf("  %-22s %s\n", $host, $result);
+}
 printf("Data source      %s\n", $source);
 printf("ESPN reports     %s\n", $current === null
     ? 'nothing readable'
@@ -82,5 +85,8 @@ echo "The site will still work, using ";
 echo $source === 'unavailable' ? "no schedule data at all" : "the $source copy";
 echo ",\nbut RESULTS WILL NEVER UPDATE because only live data carries scores.\n\n";
 echo "Likely causes: the host blocks outbound HTTP, or ESPN rejected the\n";
-echo "request (it 403s some user agents).\n";
+echo "request. ESPN 403s some user agents, and its CDN also 403s some client\n";
+echo "IPs outright: if every host above says HTTP 403, try them with curl and\n";
+echo "a browser user agent from this machine; if that is refused too, it is\n";
+echo "the IP, and only another ESPN hostname or a different egress IP helps.\n";
 exit(1);

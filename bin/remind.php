@@ -45,6 +45,18 @@ if (!$force && !Reminders::isSendWindow($now)) {
     exit(0);
 }
 
+/*
+ * Only while there are weeks left to pick. Before week one the resolver answers
+ * week 1, so without this every Saturday of the summer would mail registered
+ * players that a pick is due. After week 18 it answers week 18, which happens
+ * to have no pickable teams in 2026 -- an accident of that schedule, not a rule
+ * to rely on in other years.
+ */
+if (!$force && (!lp_season_in_progress() || lp_regular_season_over())) {
+    echo "No regular-season week to pick (" . $now->format('Y-m-d') . "). Nothing to do.\n";
+    exit(0);
+}
+
 $week = get_current_week();
 
 /*

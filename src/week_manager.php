@@ -139,6 +139,21 @@ function lp_season_in_progress(): bool
     return lp_now() >= SeasonConfig::weekOneStart();
 }
 
+/*
+ * Has the configured season's regular season finished? True from the Tuesday
+ * after week 18 until SeasonConfig is rolled over to the next year.
+ *
+ * Weeks run Tuesday to Monday from weekOneStart(), so this is a calendar
+ * question with no network in it. lp_season_in_progress() stays true through
+ * the offseason; things that only make sense while weeks are still being played
+ * -- chasing picks, expecting the schedule to move -- check this as well.
+ */
+function lp_regular_season_over(): bool
+{
+    $end = SeasonConfig::weekOneStart()->modify('+' . SeasonConfig::REGULAR_SEASON_WEEKS . ' weeks');
+    return lp_now() >= $end;
+}
+
 /* Picks are locked once the main slate is underway. */
 function lp_picks_are_locked(): bool
 {

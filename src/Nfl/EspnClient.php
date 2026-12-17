@@ -23,7 +23,20 @@ use LoserPool\Pool\SeasonConfig;
  */
 final class EspnClient implements ScheduleSource
 {
-    private const BASE_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+    /*
+     * The same scoreboard is served under more than one hostname, and they are
+     * tried in this order.
+     *
+     * ESPN's CDN blocks by client IP, not only by user agent. From 3 December
+     * 2026 site.api.espn.com answered the Fly container with Akamai's "Access
+     * Denied" 403 for every user agent tried, a real browser string included,
+     * while site.web.api.espn.com answered the same container, from the same
+     * IP, with the identical payload. A shared egress IP is the kind of thing
+     * that lands on a block list without anyone here doing anything, so one
+     * hostname was a single point of failure.
+     */
+    public const HOSTS = ['site.api.espn.com', 'site.web.api.espn.com'];
+    private const SCOREBOARD_PATH = '/apis/site/v2/sports/football/nfl/scoreboard';
     private const REGULAR_SEASON = 2;
 
 
@@ -39,6 +52,9 @@ final class EspnClient implements ScheduleSource
     /* Where each lookup's data actually came from, for bin/espn-check.php. */
     private array $sources = [];
     private ?int $lastHttpStatus = null;
+
+    /** @var array<string, string> host => "ok", an HTTP status, or "failed" */
+    private array $hostResults = [];
 
     /**
      * @param callable(string):?string|null $httpGet Injectable transport, so tests
@@ -62,13 +78,13 @@ final class EspnClient implements ScheduleSource
 
     public function weekSchedule(int $season, int $week): Schedule
     {
-        $url = self::BASE_URL . '?' . http_build_query([
+        $query = [
             'dates' => $season,
             'seasontype' => self::REGULAR_SEASON,
             'week' => $week,
-        ]);
+        ];
 
-        $payload = $this->payload(sprintf('nfl-%d-w%02d', $season, $week), $url);
+        $payload = $this->payload(sprintf('nfl-%d-w%02d', $season, $week), $query);
         return Schedule::fromEspnPayload($payload, $this->timezone);
     }
 
@@ -94,7 +110,7 @@ final class EspnClient implements ScheduleSource
     public function currentSeasonWeek(): ?array
     {
         /* The unparameterised scoreboard reports whatever the NFL is doing now. */
-        $payload = $this->payload('nfl-current', self::BASE_URL, false);
+        $payload = $this->payload('nfl-current', [], false);
         if ($payload === null || !isset($payload['season']['type'], $payload['week']['number'])) {
             return null;
         }
@@ -113,7 +129,7 @@ final class EspnClient implements ScheduleSource
      * The degradation ladder. $cacheable=false for endpoints whose contents are
      * inherently transient (the "what week is it" probe is never final).
      */
-    private function payload(string $key, string $url, bool $canBeFinal = true): ?array
+    private function payload(string $key, array $query, bool $canBeFinal = true): ?array
     {
         $cached = $this->readCache($key);
         if ($cached !== null && $this->isFresh($cached, $canBeFinal)) {
@@ -121,14 +137,25 @@ final class EspnClient implements ScheduleSource
             return $cached['payload'];
         }
 
-        $raw = call_user_func($this->httpGet, $url);
-        if (is_string($raw) && $raw !== '') {
-            $decoded = json_decode($raw, true);
+        foreach (self::scoreboardUrls($query) as $host => $url) {
+            /*
+             * A host that already failed during this request is not asked
+             * again: one page renders several lookups, and a blocked host
+             * would otherwise cost a round trip on every one of them.
+             */
+            if (isset($this->hostResults[$host]) && $this->hostResults[$host] !== 'ok') {
+                continue;
+            }
+            $this->lastHttpStatus = null;
+            $raw = call_user_func($this->httpGet, $url);
+            $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
             if (is_array($decoded) && isset($decoded['events'])) {
+                $this->hostResults[$host] = 'ok';
                 $this->writeCache($key, $decoded, $canBeFinal && $this->allEventsComplete($decoded));
                 $this->sources[$key] = 'live';
                 return $decoded;
             }
+            $this->hostResults[$host] = self::describeFailure($this->lastHttpStatus);
         }
 
         /* Live fetch failed. Anything we already had beats showing nothing. */
@@ -237,6 +264,44 @@ final class EspnClient implements ScheduleSource
     public function lastHttpStatus(): ?int
     {
         return $this->lastHttpStatus;
+    }
+
+    /**
+     * How each ESPN host fared during this client's lifetime: "ok", "HTTP 403"
+     * and the like, or "failed" when there was no HTTP answer at all (DNS,
+     * timeout, refused connection). Hosts never asked are absent.
+     *
+     * @return array<string, string>
+     */
+    public function hostResults(): array
+    {
+        return $this->hostResults;
+    }
+
+    private static function describeFailure(?int $status): string
+    {
+        if ($status === null || $status === 0) {
+            return 'failed'; /* no HTTP answer at all: DNS, timeout, refused */
+        }
+        if ($status >= 200 && $status < 300) {
+            return "HTTP $status, unreadable"; /* answered, but not a scoreboard */
+        }
+        return "HTTP $status";
+    }
+
+    /**
+     * The scoreboard URL on every host, in the order they should be tried.
+     *
+     * @return array<string, string> host => URL
+     */
+    public static function scoreboardUrls(array $query = []): array
+    {
+        $suffix = $query === [] ? '' : '?' . http_build_query($query);
+        $urls = [];
+        foreach (self::HOSTS as $host) {
+            $urls[$host] = 'https://' . $host . self::SCOREBOARD_PATH . $suffix;
+        }
+        return $urls;
     }
 
     private function fetchOverHttp(string $url): ?string

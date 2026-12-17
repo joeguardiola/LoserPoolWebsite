@@ -26,6 +26,7 @@
 
 require_once __DIR__ . '/../src/autoload.php';
 
+use LoserPool\Nfl\EspnClient;
 use LoserPool\Pool\SeasonConfig;
 
 $season = isset($argv[1]) ? (int) $argv[1] : SeasonConfig::YEAR;
@@ -38,14 +39,17 @@ if (!is_dir($target) && !mkdir($target, 0775, true) && !is_dir($target)) {
 
 $failures = 0;
 for ($week = 1; $week <= SeasonConfig::REGULAR_SEASON_WEEKS; $week++) {
-    $url = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?'
-        . http_build_query(['dates' => $season, 'seasontype' => 2, 'week' => $week]);
-
-    $body = @file_get_contents($url, false, stream_context_create([
-        'http' => ['timeout' => 20, 'header' => "User-Agent: " . SeasonConfig::USER_AGENT . "\r\n"],
-    ]));
-
-    $payload = is_string($body) ? json_decode($body, true) : null;
+    /* Same host fallback as the site: ESPN can block one hostname by IP. */
+    $payload = null;
+    foreach (EspnClient::scoreboardUrls(['dates' => $season, 'seasontype' => 2, 'week' => $week]) as $url) {
+        $body = @file_get_contents($url, false, stream_context_create([
+            'http' => ['timeout' => 20, 'header' => "User-Agent: " . SeasonConfig::USER_AGENT . "\r\n"],
+        ]));
+        $payload = is_string($body) ? json_decode($body, true) : null;
+        if (is_array($payload) && isset($payload['events'])) {
+            break;
+        }
+    }
     if (!is_array($payload) || !isset($payload['events'])) {
         fwrite(STDERR, sprintf("week %2d: FAILED\n", $week));
         $failures++;
