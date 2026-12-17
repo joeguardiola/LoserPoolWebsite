@@ -119,7 +119,8 @@ final class EspnClientTest extends TestCase
         $client->weekSchedule(2026, 1);
         $afterFailure = $client->weekSchedule(2026, 1);
 
-        $this->assertCount(2, $this->requested);
+        /* One live fetch, then the failed refresh tries every host. */
+        $this->assertCount(1 + count(EspnClient::HOSTS), $this->requested);
         $this->assertCount(16, $afterFailure->games(), 'Stale data beats no data.');
     }
 
@@ -212,6 +213,105 @@ final class EspnClientTest extends TestCase
     public function testUserAgentIsAFormEspnAccepts(): void
     {
         $this->assertStringStartsWith('Mozilla/5.0 (compatible;', SeasonConfig::USER_AGENT);
+    }
+
+    /**
+     * @param array<string, ?string> $byHost host => body it answers with
+     */
+    private function clientByHost(array $byHost): EspnClient
+    {
+        return new EspnClient(
+            $this->cacheDir,
+            SeasonConfig::timezone(),
+            $this->snapshotDir,
+            600,
+            5,
+            function (string $url) use ($byHost) {
+                $this->requested[] = $url;
+                return $byHost[(string) parse_url($url, PHP_URL_HOST)] ?? null;
+            }
+        );
+    }
+
+    /*
+     * ESPN's CDN blocked the production container's IP on site.api.espn.com
+     * from 3 December 2026 -- a 403 for every user agent -- while
+     * site.web.api.espn.com served it the identical scoreboard. With one
+     * hostname the site ran on snapshots and results stopped updating.
+     */
+    public function testFallsBackToTheSecondHostWhenTheFirstRefuses(): void
+    {
+        $client = $this->clientByHost([
+            'site.api.espn.com' => null,
+            'site.web.api.espn.com' => FixtureLoader::raw('2026-w01'),
+        ]);
+
+        $schedule = $client->weekSchedule(2026, 1);
+
+        $this->assertCount(16, $schedule->games());
+        $this->assertSame(['nfl-2026-w01' => 'live'], $client->sources());
+        $this->assertSame(
+            ['site.api.espn.com' => 'failed', 'site.web.api.espn.com' => 'ok'],
+            $client->hostResults()
+        );
+        $this->assertStringStartsWith('https://site.web.api.espn.com/', $this->requested[1]);
+        $this->assertStringContainsString('week=1', $this->requested[1]);
+    }
+
+    public function testTheFirstHostIsPreferredWhenItAnswers(): void
+    {
+        $client = $this->clientByHost([
+            'site.api.espn.com' => FixtureLoader::raw('2026-w01'),
+            'site.web.api.espn.com' => FixtureLoader::raw('2026-w01'),
+        ]);
+
+        $client->weekSchedule(2026, 1);
+
+        $this->assertCount(1, $this->requested);
+        $this->assertSame(['site.api.espn.com' => 'ok'], $client->hostResults());
+    }
+
+    /* One page makes several lookups; a blocked host must not cost each one. */
+    public function testAHostThatFailedIsNotAskedAgainByTheSameClient(): void
+    {
+        $client = $this->clientByHost([
+            'site.api.espn.com' => null,
+            'site.web.api.espn.com' => FixtureLoader::raw('2026-w01'),
+        ]);
+
+        $client->weekSchedule(2026, 1);
+        $client->weekSchedule(2026, 2);
+
+        $hosts = array_map(function (string $url) {
+            return parse_url($url, PHP_URL_HOST);
+        }, $this->requested);
+        $this->assertSame(['site.api.espn.com', 'site.web.api.espn.com', 'site.web.api.espn.com'], $hosts);
+    }
+
+    public function testCurrentSeasonWeekAlsoFallsBack(): void
+    {
+        $client = $this->clientByHost([
+            'site.api.espn.com' => '<HTML><TITLE>Access Denied</TITLE></HTML>',
+            'site.web.api.espn.com' => '{"season":{"type":2,"year":2026},"week":{"number":15},"events":[]}',
+        ]);
+
+        $this->assertSame(15, $client->currentSeasonWeek()['week']);
+        $this->assertSame('live', $client->sources()['nfl-current']);
+    }
+
+    public function testEveryHostFailingStillFallsDownTheLadder(): void
+    {
+        file_put_contents($this->snapshotDir . '/nfl-2026-w03.json', FixtureLoader::raw('2026-w01'));
+        $client = $this->clientByHost([]);
+
+        $schedule = $client->weekSchedule(2026, 3);
+
+        $this->assertCount(16, $schedule->games());
+        $this->assertSame(['nfl-2026-w03' => 'snapshot'], $client->sources());
+        $this->assertSame(
+            ['site.api.espn.com' => 'failed', 'site.web.api.espn.com' => 'failed'],
+            $client->hostResults()
+        );
     }
 
     public function testReadsTheCurrentSeasonAndWeek(): void

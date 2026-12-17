@@ -100,6 +100,20 @@ printf("Season         %d\n", SeasonConfig::YEAR);
 printf("Current week   %d\n", $week);
 printf("Schedule data  %s (%d games in week %d)\n", $scheduleSource, count($schedule->games()), $week);
 printf("Outbound HTTP  %s\n", $source === 'live' ? 'working' : 'NOT working');
+/*
+ * Per host, so a failure says what kind it is: "HTTP 403" is ESPN refusing
+ * this server, "failed" is no answer at all. A blocked first host with a
+ * working second one is not a problem -- that is what the second is for --
+ * but it is shown, because it means one more block takes results down.
+ */
+$hostResults = $client->hostResults();
+if ($hostResults !== []) {
+    $parts = [];
+    foreach ($hostResults as $host => $result) {
+        $parts[] = "$host $result";
+    }
+    printf("ESPN hosts     %s\n", implode('; ', $parts));
+}
 printf("Cache writable %s\n", is_writable($cacheTarget) ? 'yes' : 'no');
 printf("Snapshots      %d files%s\n", count($snapshots),
     $snapshotAgeDays === null ? '' : sprintf(', %d day(s) old', $snapshotAgeDays));
